@@ -1,10 +1,21 @@
 ARG BASE_IMAGE
 FROM ${BASE_IMAGE} AS server
 
+# Install CachyOS server kernel and tuning
+RUN pacman --noconfirm -S \
+    cachyos-server-settings \
+    linux-cachyos-server \
+    linux-cachyos-server-headers \
+  && pacman --noconfirm -R \
+    linux-cachyos \
+    linux-cachyos-headers
+
 COPY rootfs/ /
 
-# SSH: Enable (default config allows password auth for bootstrapping)
-RUN systemctl enable sshd.service
+# SSH: Enable with CachyOS hardening drop-in
+RUN install -Dm644 /usr/share/cachyos-server-settings/90-cachyos-server-sshd.conf \
+    /etc/ssh/sshd_config.d/90-cachyos-server-sshd.conf \
+  && systemctl enable sshd.service
 
 # Reduce TTYs: Only tty1 needed for headless
 RUN systemctl mask getty@tty2.service \
@@ -12,6 +23,8 @@ RUN systemctl mask getty@tty2.service \
     && systemctl mask getty@tty4.service \
     && systemctl mask getty@tty5.service \
     && systemctl mask getty@tty6.service
+
+RUN systemctl set-default multi-user.target
 
 #-----------------------------------------------------------
 FROM server AS server-serial
